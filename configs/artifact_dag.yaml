@@ -1,0 +1,319 @@
+schema_version: gcro-revision-v1
+
+stages:
+  prepare_data:
+    entrypoint: scripts/prepare_data.py
+    depends_on: []
+    artifact_stages: [prepare_dataset]
+    model_dependent: false
+    resumable: false
+  materialize_selection:
+    entrypoint: scripts/materialize_selection.py
+    depends_on: [prepare_data]
+    artifact_stages: [materialize_selection]
+    model_dependent: false
+    resumable: false
+  retrieval:
+    entrypoint: scripts/build_retrieval_cache.py
+    depends_on: [prepare_data]
+    artifact_stages:
+      - retrieval_bm25
+      - retrieval_bge_rerank
+      - retrieval_bge_rerank_usage
+    model_dependent: conditional_bge_only
+    resumable: true
+    resumable_scope: bge_rerank_only
+  router_audit:
+    entrypoint: scripts/export_router_audit.py
+    depends_on: [prepare_data]
+    artifact_stages: [export_router_audit_packet, export_router_audit_key]
+    model_dependent: false
+    resumable: false
+  router_evaluation:
+    entrypoint: scripts/evaluate_router.py
+    depends_on: [router_audit]
+    artifact_stages: [evaluate_router]
+    model_dependent: false
+    resumable: false
+  graph_extraction:
+    entrypoint: scripts/extract_kg.py
+    depends_on: [retrieval]
+    artifact_stages: [extract_kg, extract_kg_usage]
+    model_dependent: true
+    resumable: true
+  graph_candidates:
+    entrypoint: scripts/generate_candidates.py
+    depends_on: [graph_extraction]
+    artifact_stages: [generate_candidates, generate_candidates_usage]
+    model_dependent: true
+    resumable: true
+  no_graph_candidates:
+    entrypoint: scripts/generate_candidates.py
+    depends_on: [retrieval]
+    artifact_stages: [generate_candidates, generate_candidates_usage]
+    model_dependent: true
+    resumable: true
+  no_path_candidates:
+    entrypoint: scripts/generate_candidates.py
+    depends_on: [graph_extraction]
+    artifact_stages: [generate_candidates, generate_candidates_usage]
+    model_dependent: true
+    resumable: true
+  restricted_regeneration:
+    entrypoint: scripts/generate_regeneration_candidates.py
+    depends_on: [graph_candidates]
+    artifact_stages:
+      - generate_restricted_regeneration_candidates
+      - generate_restricted_regeneration_candidates_usage
+    model_dependent: true
+    resumable: true
+  scorer_tuning:
+    entrypoint: scripts/tune_scorer.py
+    depends_on: [restricted_regeneration]
+    artifact_stages:
+      - scorer_weights
+      - scorer_weight_tuning
+      - generate_weight_sensitivity_index
+    model_dependent: false
+    resumable: false
+  gcro_run:
+    entrypoint: scripts/run_gcro.py
+    depends_on: [scorer_tuning, restricted_regeneration]
+    artifact_stages: [run_gcro, gcro_predictions, gcro_runtime_usage]
+    model_dependent: false
+    resumable: true
+  candidate_controls:
+    entrypoint: scripts/materialize_candidate_control_predictions.py
+    depends_on: [gcro_run, no_graph_candidates]
+    artifact_stages: [materialize_candidate_control_predictions]
+    model_dependent: false
+    resumable: false
+  baselines:
+    entrypoint: scripts/run_baselines.py
+    depends_on: [materialize_selection, retrieval]
+    artifact_stages:
+      - run_baselines
+      - run_baselines_usage_ledger
+      - run_baselines_candidates
+    model_dependent: true
+    resumable: true
+  qa_evaluation:
+    entrypoint: scripts/evaluate_predictions.py
+    depends_on: [gcro_run, candidate_controls, baselines]
+    artifact_stages:
+      - evaluate_predictions
+      - evaluate_predictions_question_scores
+      - merge_qa_question_scores
+    model_dependent: false
+    resumable: false
+  constraint_evaluation:
+    entrypoint: scripts/evaluate_constraints.py
+    depends_on: [gcro_run]
+    artifact_stages: [evaluate_constraints]
+    model_dependent: false
+    resumable: false
+  candidate_diversity:
+    entrypoint: scripts/evaluate_candidates.py
+    depends_on: [gcro_run, candidate_controls, baselines]
+    artifact_stages: [evaluate_candidate_diversity]
+    model_dependent: false
+    resumable: false
+  kg_quality:
+    entrypoint: scripts/evaluate_kg_quality.py
+    depends_on: [graph_extraction]
+    artifact_stages: [evaluate_kg_quality_automatic]
+    model_dependent: false
+    resumable: false
+  triple_audit:
+    entrypoint: scripts/export_triple_audit.py
+    depends_on: [graph_extraction]
+    artifact_stages: [export_triple_audit_packet, export_triple_audit_key]
+    model_dependent: false
+    resumable: false
+  kg_human_evaluation:
+    entrypoint: scripts/evaluate_kg_quality.py
+    depends_on: [triple_audit, kg_quality]
+    artifact_stages: [evaluate_kg_human_precision]
+    model_dependent: false
+    resumable: false
+  graph_noise:
+    entrypoint: scripts/run_noise.py
+    depends_on: [scorer_tuning, graph_extraction]
+    artifact_stages: [run_graph_noise, noise_predictions, noise_graphs, noise_usage]
+    model_dependent: true
+    resumable: true
+  noise_reliability_inputs:
+    entrypoint: scripts/prepare_reliability_inputs.py
+    depends_on: [graph_noise]
+    artifact_stages: [prepare_reliability_inputs]
+    model_dependent: false
+    resumable: false
+  noise_reliability_verification:
+    entrypoint: scripts/run_reliability.py
+    depends_on: [noise_reliability_inputs]
+    artifact_stages: [run_reliability_response_level, run_reliability_sentence_level]
+    model_dependent: true
+    resumable: true
+  noise_qa_evaluation:
+    entrypoint: scripts/evaluate_predictions.py
+    depends_on: [graph_noise]
+    artifact_stages: [evaluate_predictions, evaluate_predictions_question_scores]
+    model_dependent: false
+    resumable: false
+  noise_reporting:
+    entrypoint: scripts/build_noise_tidy.py
+    depends_on: [graph_noise, noise_qa_evaluation, noise_reliability_verification]
+    artifact_stages: [build_noise_tidy]
+    model_dependent: false
+    resumable: false
+  reliability_inputs:
+    entrypoint: scripts/prepare_reliability_inputs.py
+    depends_on: [gcro_run, baselines]
+    artifact_stages: [prepare_reliability_inputs]
+    model_dependent: false
+    resumable: false
+  reliability_verification:
+    entrypoint: scripts/run_reliability.py
+    depends_on: [reliability_inputs]
+    artifact_stages: [run_reliability_response_level, run_reliability_sentence_level]
+    model_dependent: true
+    resumable: true
+  reliability_merge:
+    entrypoint: scripts/merge_jsonl_artifacts.py
+    depends_on: [reliability_verification]
+    artifact_stages: [merge_reliability_response_points]
+    model_dependent: false
+    resumable: false
+  reliability_evaluation:
+    entrypoint: scripts/evaluate_reliability.py
+    depends_on: [reliability_merge]
+    artifact_stages: [evaluate_reliability]
+    model_dependent: false
+    resumable: false
+  reliability_audit:
+    entrypoint: scripts/export_reliability_audit.py
+    depends_on: [reliability_merge]
+    artifact_stages: [export_reliability_audit_packet, export_reliability_audit_key]
+    model_dependent: false
+    resumable: false
+  global_reliability_audit:
+    entrypoint: scripts/export_global_reliability_audit.py
+    depends_on: [reliability_merge]
+    artifact_stages:
+      - export_global_reliability_audit_packet
+      - export_global_reliability_audit_key
+    model_dependent: false
+    resumable: false
+  global_reliability_human_evaluation:
+    entrypoint: scripts/evaluate_global_reliability_audit.py
+    depends_on: [global_reliability_audit]
+    artifact_stages: [evaluate_global_reliability_alignment]
+    model_dependent: false
+    resumable: false
+  scorer_analysis:
+    entrypoint: scripts/build_candidate_analysis.py
+    depends_on: [gcro_run]
+    artifact_stages: [build_candidate_analysis, build_weight_sensitivity_analysis]
+    model_dependent: false
+    resumable: false
+  scorer_evaluation:
+    entrypoint: scripts/evaluate_scorer.py
+    depends_on: [scorer_analysis]
+    artifact_stages: [evaluate_scorer_report]
+    model_dependent: false
+    resumable: false
+  weight_sensitivity:
+    entrypoint: scripts/evaluate_weight_sensitivity_system.py
+    depends_on: [gcro_run, scorer_tuning]
+    artifact_stages:
+      - evaluate_weight_sensitivity_system_scores
+      - evaluate_weight_sensitivity_system_report
+    model_dependent: false
+    resumable: false
+  statistics:
+    entrypoint: scripts/run_statistics.py
+    depends_on: [qa_evaluation]
+    artifact_stages: [run_statistics]
+    model_dependent: false
+    resumable: false
+  cost_composition:
+    entrypoint: scripts/compose_usage_ledger.py
+    depends_on: [graph_extraction, graph_candidates, restricted_regeneration, gcro_run, baselines]
+    artifact_stages: [compose_usage_ledger]
+    model_dependent: false
+    resumable: false
+  cost_evaluation:
+    entrypoint: scripts/evaluate_costs.py
+    depends_on: [cost_composition, baselines]
+    artifact_stages: [evaluate_costs]
+    model_dependent: false
+    resumable: false
+  accuracy_cost_reporting:
+    entrypoint: scripts/build_accuracy_cost_tidy.py
+    depends_on: [qa_evaluation, cost_evaluation]
+    artifact_stages: [build_accuracy_cost_tidy]
+    model_dependent: false
+    resumable: false
+  gate_decisions:
+    entrypoint: scripts/evaluate_gates.py
+    depends_on: [statistics, constraint_evaluation, candidate_diversity]
+    artifact_stages: [evaluate_gate_decision]
+    model_dependent: false
+    resumable: false
+  self_extraction_diagnostic_evaluation:
+    entrypoint: scripts/evaluate_self_extraction_diagnostic.py
+    depends_on: [gate_decisions, graph_extraction, qa_evaluation]
+    artifact_stages:
+      - evaluate_self_extraction_diagnostic
+      - evaluate_self_extraction_diagnostic_question_effects
+    model_dependent: false
+    resumable: false
+    conditional_on: gate3_decision.status == diagnose
+  ablations:
+    entrypoint: scripts/run_ablation.py
+    depends_on: [scorer_tuning, restricted_regeneration, no_path_candidates]
+    artifact_stages: [run_ablation, ablation_predictions, ablation_usage]
+    model_dependent: false
+    resumable: true
+  ablation_grid_validation:
+    entrypoint: scripts/validate_ablation_grid.py
+    depends_on: [qa_evaluation]
+    artifact_stages: [validate_ablation_grid]
+    model_dependent: false
+    resumable: false
+  e2_features:
+    entrypoint: scripts/merge_jsonl_artifacts.py
+    depends_on: [scorer_analysis]
+    artifact_stages: [merge_e2_candidate_analysis]
+    model_dependent: false
+    resumable: false
+  e2:
+    entrypoint: scripts/evaluate_e2.py
+    depends_on: [e2_features]
+    artifact_stages: [evaluate_e2_report]
+    model_dependent: false
+    resumable: false
+
+experiment_pipelines:
+  router_validation: [router_audit, router_evaluation]
+  gate1_constraint_validity: [gate_decisions]
+  gate2_graph_contribution: [gate_decisions]
+  gate3_large_backbone:
+    [gate_decisions, self_extraction_diagnostic_evaluation, cost_evaluation, accuracy_cost_reporting]
+  primary_qa: [qa_evaluation, statistics, cost_evaluation, accuracy_cost_reporting]
+  constraint_behavior: [constraint_evaluation]
+  prompt_baselines:
+    [candidate_diversity, qa_evaluation, statistics, cost_evaluation, accuracy_cost_reporting]
+  stronger_backbone: [qa_evaluation, statistics, cost_evaluation, accuracy_cost_reporting]
+  stronger_backbone_full_optional:
+    [qa_evaluation, statistics, cost_evaluation, accuracy_cost_reporting]
+  ablations: [ablations, qa_evaluation, ablation_grid_validation]
+  kg_quality: [kg_quality, triple_audit, kg_human_evaluation]
+  graph_noise: [graph_noise, noise_reporting]
+  reliability:
+    [reliability_evaluation, global_reliability_audit, global_reliability_human_evaluation]
+  scorer_validity: [scorer_evaluation, weight_sensitivity]
+  cost: [cost_evaluation, accuracy_cost_reporting]
+  statistical_inference: [statistics]
+  retrieval_robustness: [qa_evaluation, statistics, cost_evaluation, accuracy_cost_reporting]
+  incremental_signal_e2: [e2]

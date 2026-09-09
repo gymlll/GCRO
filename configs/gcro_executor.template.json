@@ -1,0 +1,13 @@
+{
+  "experiment_config": "/home/gaiyiming/Paper/code/configs/base.yaml",
+  "config_override": null,
+  "dataset": "hotpotqa",
+  "split": "test",
+  "retriever": "bm25",
+  "model_id": "llama3-8b-instruct",
+  "retrieval": "/absolute/path/to/retrieval.jsonl",
+  "graphs": "/absolute/path/to/graph-records.jsonl",
+  "candidates": "/absolute/path/to/graph-candidates.jsonl",
+  "regeneration_candidates": "/absolute/path/to/restricted-regeneration-records.jsonl",
+  "weights": "/absolute/path/to/tuned-weights.json"
+}

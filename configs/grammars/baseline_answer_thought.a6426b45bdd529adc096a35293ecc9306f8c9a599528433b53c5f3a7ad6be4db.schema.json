@@ -1,0 +1,1 @@
+{"additionalProperties":false,"properties":{"answer":{"type":"string"},"thought":{"type":"string"}},"required":["answer","thought"],"type":"object"}

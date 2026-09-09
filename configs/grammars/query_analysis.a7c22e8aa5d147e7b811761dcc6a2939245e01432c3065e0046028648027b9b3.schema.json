@@ -1,0 +1,1 @@
+{"additionalProperties":false,"properties":{"comparison":{"type":"null"},"seed_mentions":{"items":{"minLength":1,"type":"string"},"type":"array"}},"required":["seed_mentions","comparison"],"type":"object"}

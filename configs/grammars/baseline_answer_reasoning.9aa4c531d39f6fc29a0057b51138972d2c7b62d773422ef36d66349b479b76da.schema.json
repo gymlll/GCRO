@@ -1,0 +1,1 @@
+{"additionalProperties":false,"properties":{"answer":{"type":"string"},"reasoning":{"type":"string"}},"required":["answer","reasoning"],"type":"object"}

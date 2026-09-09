@@ -1,0 +1,22 @@
+# Audited local deployment map from ../模型调用文档.md.  URL environment
+# overrides are documented in docs/MODEL_ADAPTER.md; no credential is required.
+models:
+  llama3-8b-instruct:
+    adapter: gcro.models.user_adapter.UserModelAdapter
+    base_url: http://localhost:28100/v1
+  qwen2.5-7b-instruct:
+    adapter: gcro.models.user_adapter.UserModelAdapter
+    base_url: http://localhost:28101/v1
+  qwen2.5-32b-instruct:
+    adapter: gcro.models.user_adapter.UserModelAdapter
+    base_url: http://localhost:28102/v1
+  bge-base-en-v1.5:
+    adapter: gcro.models.user_adapter.UserModelAdapter
+    base_url: http://localhost:28103/v1
+  bge-reranker-base:
+    adapter: gcro.models.user_adapter.UserModelAdapter
+    base_url: http://localhost:28104
+  minicheck-flan-t5-large:
+    adapter: gcro.reliability.minicheck.MiniCheckVerifier
+    source_commit: b58b9fa69acbd1015ec970fa65dd752413a053d2
+    model_snapshot: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3

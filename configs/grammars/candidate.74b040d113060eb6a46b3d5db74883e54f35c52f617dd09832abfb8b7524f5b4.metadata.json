@@ -1,0 +1,37 @@
+{
+  "candidate_format_protocol": "candidate_four_fields_bounded_whitespace_v1",
+  "compile_parameters": {
+    "any_order": false,
+    "any_whitespace": true,
+    "max_whitespace_cnt": 8,
+    "strict_mode": true
+  },
+  "compiler": {
+    "module_path": "/home/gaiyiming/miniconda3/envs/qwen3next/lib/python3.10/site-packages/xgrammar/__init__.py",
+    "package": "xgrammar",
+    "python_executable": "/data/gaiyiming/gcro_tcss_revision_20260905/environment/venv/bin/python",
+    "python_version": "3.10.20",
+    "version": "0.2.3"
+  },
+  "grammar_encoding": "utf-8",
+  "grammar_file": "candidate.74b040d113060eb6a46b3d5db74883e54f35c52f617dd09832abfb8b7524f5b4.ebnf",
+  "grammar_sha256": "3d1ad27fee39e20b4e2d9b44da20c970cf75d163a5986f06c06567336358d3a7",
+  "model_service_calls": 0,
+  "modified": [
+    "four_required_fields_in_answer_first_order",
+    "no_additional_or_repeated_object_fields",
+    "json_inter_element_whitespace_bound"
+  ],
+  "preserved": [
+    "free_answer_and_reasoning_strings",
+    "free_document_reference_and_entity_string_arrays",
+    "prompt_messages_output_budget_temperature_seed_and_repair_count",
+    "existing_strict_eof_recovery_gate_and_parser"
+  ],
+  "protocol": "gcro-json-schema-ebnf-bounded-whitespace-v1",
+  "runtime_transport": "structured_outputs.grammar",
+  "schema_canonicalization": "gcro.io.canonical_json_utf8",
+  "schema_file": "candidate.74b040d113060eb6a46b3d5db74883e54f35c52f617dd09832abfb8b7524f5b4.schema.json",
+  "schema_sha256": "74b040d113060eb6a46b3d5db74883e54f35c52f617dd09832abfb8b7524f5b4",
+  "schema_source": "gcro.candidates.grammar.candidate_output_schema"
+}

@@ -1,0 +1,60 @@
+{
+  "schema_version": "gcro-vendor-lock-v1",
+  "generated_from": "official repositories and release metadata",
+  "sources": {
+    "graphrag": {
+      "repository": "https://github.com/microsoft/graphrag.git",
+      "ref": "v3.1.2",
+      "commit": "243637c4eb94e34c3a5e5c7d871a725e8d6b77fc",
+      "annotated_tag_object": "0bc495444de59be2a2fdce7840b0f5e44fe92d83",
+      "license_spdx": "MIT",
+      "package_requirement": "graphrag==3.1.2",
+      "python": ">=3.11,<3.14",
+      "official_entrypoints": [
+        "graphrag.cli.main:app",
+        "graphrag.api:build_index",
+        "graphrag.api:local_search",
+        "graphrag.api:global_search"
+      ]
+    },
+    "lightrag": {
+      "repository": "https://github.com/HKUDS/LightRAG.git",
+      "ref": "v1.5.7",
+      "commit": "28ff1b05f2ac3f3e6fa14dd2cd33656579bd0c9c",
+      "license_spdx": "MIT",
+      "package_requirement": "lightrag-hku[api]==1.5.7",
+      "python": ">=3.10",
+      "official_entrypoints": [
+        "lightrag.LightRAG",
+        "lightrag.QueryParam",
+        "lightrag-server"
+      ]
+    },
+    "tree_of_thoughts": {
+      "repository": "https://github.com/princeton-nlp/tree-of-thought-llm.git",
+      "ref": "v0.1.0",
+      "commit": "63c309f4a6ea67e2ce0ee6d753706f257db45c26",
+      "license_spdx": "MIT",
+      "package_requirement": "tree-of-thoughts-llm==0.1.0",
+      "python": ">=3.7",
+      "official_entrypoints": [
+        "tot.methods.bfs:solve",
+        "tot.models:gpt"
+      ],
+      "compatibility_note": "Official source pins openai==0.27.7 and uses legacy openai.ChatCompletion.create."
+    },
+    "minicheck": {
+      "repository": "https://github.com/Liyan06/MiniCheck.git",
+      "ref": "b58b9fa69acbd1015ec970fa65dd752413a053d2",
+      "commit": "b58b9fa69acbd1015ec970fa65dd752413a053d2",
+      "license_spdx": "Apache-2.0",
+      "package_requirement": "local vendored commit",
+      "python": ">=3.8",
+      "official_entrypoints": [
+        "minicheck.minicheck.MiniCheck",
+        "MiniCheck.score(docs, claims)"
+      ],
+      "reproducibility_note": "Upstream Python dependencies and some Hugging Face revisions are not fully pinned; freeze the realized environment and model snapshot hashes before reporting results. Code and model-weight licenses must be checked separately."
+    }
+  }
+}

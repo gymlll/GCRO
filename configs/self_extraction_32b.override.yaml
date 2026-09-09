@@ -1,0 +1,5 @@
+# Merge after configs/base.yaml only for the conditional Gate-3 diagnostic.
+# Replace the model identifier with the exact deployed ID if necessary.
+kg:
+  extractor_model: qwen2.5-32b-instruct
+  cache_namespace: diagnostic_qwen25_32b_self_extraction

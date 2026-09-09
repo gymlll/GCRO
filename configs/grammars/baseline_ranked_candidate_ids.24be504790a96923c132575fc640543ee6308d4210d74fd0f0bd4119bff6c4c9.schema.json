@@ -1,0 +1,1 @@
+{"additionalProperties":false,"properties":{"ranked_candidate_ids":{"items":{"type":"string"},"type":"array"}},"required":["ranked_candidate_ids"],"type":"object"}

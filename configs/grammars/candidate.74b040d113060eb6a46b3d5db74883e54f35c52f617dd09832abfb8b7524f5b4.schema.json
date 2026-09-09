@@ -1,0 +1,1 @@
+{"additionalProperties":false,"properties":{"answer":{"type":"string"},"cited_document_ids":{"items":{"type":"string"},"type":"array"},"reasoning":{"type":"string"},"supporting_entities":{"items":{"type":"string"},"type":"array"}},"required":["answer","reasoning","cited_document_ids","supporting_entities"],"type":"object"}

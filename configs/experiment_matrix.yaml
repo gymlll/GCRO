@@ -1,0 +1,222 @@
+schema_version: gcro-revision-v1
+
+experiment_matrix:
+  router_validation:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: tune
+    outputs: [route_label_accuracy, constraint_policy_accuracy, confusion_matrix, policy_support]
+
+  gate1_constraint_validity:
+    priority: P0
+    datasets: [hotpotqa]
+    selection: gate_hotpotqa
+    retriever: bm25
+    backbones: [llama3-8b-instruct]
+    methods: [gcro]
+    outputs: [enrichment_h_plus, oracle_retention, frozen_gate_decision]
+    inconclusive_expansion:
+      trigger_status: inconclusive
+      selection: gate_expanded
+      root_split: gate_dev
+      total_questions: 1000
+      reuse_frozen_methods_and_thresholds: true
+      allow_interim_method_changes: false
+      allow_held_out_test_decision: false
+
+  gate2_graph_contribution:
+    priority: P0
+    datasets: [hotpotqa]
+    selection: gate_hotpotqa
+    retriever: bm25
+    backbones: [llama3-8b-instruct]
+    methods: [self_consistency, multi_prompt_no_graph, gcro]
+    outputs: [exact_match, token_f1, distinct_normalized_answers, frozen_gate_decision]
+    inconclusive_expansion:
+      trigger_status: inconclusive
+      selection: gate_expanded
+      root_split: gate_dev
+      total_questions: 1000
+      reuse_frozen_methods_and_thresholds: true
+      allow_interim_method_changes: false
+      allow_held_out_test_decision: false
+
+  gate3_large_backbone:
+    priority: P0
+    datasets: [hotpotqa]
+    selection: gate_hotpotqa
+    retriever: bm25
+    backbones: [qwen2.5-32b-instruct]
+    methods: [lightrag_controlled, multi_prompt_no_graph, gcro]
+    primary_comparison: [gcro, lightrag_controlled]
+    mechanism_diagnostic_comparison: [gcro, multi_prompt_no_graph]
+    inconclusive_expansion:
+      trigger_status: inconclusive
+      selection: gate_expanded
+      root_split: gate_dev
+      total_questions: 1000
+      reuse_frozen_methods_and_thresholds: true
+      allow_interim_method_changes: false
+      allow_held_out_test_decision: false
+    conditional_diagnostic:
+      selection: self_extraction_diagnostic
+      extractor: qwen2.5-32b-instruct
+
+  primary_qa:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    retriever: bm25
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    methods:
+      - base_llm
+      - naive_rag
+      - cot_rag
+      - self_consistency
+      - graphrag_adapted
+      - graphrag_controlled
+      - lightrag_adapted
+      - lightrag_controlled
+      - multi_prompt_no_graph
+      - graph_score_no_filter
+      - gcro
+
+  constraint_behavior:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    retriever: bm25
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    outputs:
+      - hard_constraint_rate
+      - gamma_all
+      - gamma_h_plus
+      - rho_h_plus
+      - enrichment_h_plus
+      - oracle_coverage
+      - oracle_retention
+      - empty_rate
+      - regeneration_rate
+      - fallback_rate
+      - unique_answer_sensitivity
+
+  prompt_baselines:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: prompt_baselines_shared
+    retriever: bm25
+    backbones: [llama3-8b-instruct]
+    methods:
+      - cot_rag
+      - self_consistency
+      - tot_5_request
+      - multi_prompt_no_graph
+      - graph_score_no_filter
+      - gcro
+
+  stronger_backbone:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: backbone_32b
+    retriever: bm25
+    backbones: [qwen2.5-32b-instruct]
+    methods: [lightrag_controlled, multi_prompt_no_graph, gcro]
+
+  stronger_backbone_full_optional:
+    priority: P1
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    retriever: bm25
+    backbones: [qwen2.5-32b-instruct]
+    methods: [multi_prompt_no_graph, gcro]
+    run_only_if_resources_allow: true
+
+  ablations:
+    priority: P0
+    datasets: [hotpotqa, musique]
+    selection: test
+    retriever: bm25
+    backbones: [llama3-8b-instruct]
+    variants:
+      - full
+      - no_hard_filter
+      - no_path_information
+      - no_graph_scoring
+      - no_candidate_aggregation
+
+  kg_quality:
+    priority: P0
+    datasets: [2wikimultihopqa]
+    selection: test
+    automatic: [entity_coverage, gold_relation_recall, reasoning_chain_coverage]
+    manual_triples: 500
+
+  graph_noise:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    backbones: [llama3-8b-instruct]
+    kinds: [deletion, injection]
+    rates: [0.0, 0.1, 0.2, 0.3]
+
+  reliability:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    evaluator: minicheck
+    report_points: [baseline_final, gcro_pre_filter, gcro_final_non_fallback, gcro_final_all]
+    manual_audit_selection: reliability_human_audit
+    manual_audit_total: 100
+    manual_audit_report_points: [baseline_final, gcro_pre_filter]
+    manual_audit_protocol: dataset_model_report_point_balanced_sha256_rank_unique_question_v1
+
+  scorer_validity:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    retriever: bm25
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    outputs: [roc_auc, point_biserial, oracle_gap, clustered_ci, weight_sensitivity]
+
+  cost:
+    priority: P0
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    outputs:
+      - physical_requests_per_question
+      - completions_per_question
+      - input_tokens_per_question
+      - output_tokens_per_question
+      - kg_extraction_cost
+      - regeneration_calls
+      - latency
+      - monetary_cost_when_measurable
+
+  statistical_inference:
+    priority: P0
+    paired_unit: question_id
+    deterministic_repetitions: 1
+    stochastic_methods: [self_consistency, tot_5_request]
+    correction: holm_bonferroni
+    primary_comparisons:
+      - [gcro, lightrag_controlled]
+      - [gcro, self_consistency]
+      - [gcro, multi_prompt_no_graph]
+      - [gcro, graph_score_no_filter]
+
+  retrieval_robustness:
+    priority: P1
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    retriever: bge_rerank
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    methods: [naive_rag, lightrag_controlled, gcro]
+
+  incremental_signal_e2:
+    priority: P1
+    datasets: [hotpotqa, 2wikimultihopqa, musique]
+    selection: test
+    backbones: [llama3-8b-instruct, qwen2.5-7b-instruct]
+    retrievers: [bm25, bge_rerank]
+    all_or_nothing: true

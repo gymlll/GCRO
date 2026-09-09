@@ -1,0 +1,188 @@
+schema_version: gcro-revision-v1
+seed: 42
+
+paths:
+  project_root: /home/gaiyiming/Paper/code
+  artifact_root: /data/gaiyiming/gcro_tcss_revision_20260905/artifacts
+  run_root: /data/gaiyiming/gcro_tcss_revision_20260905/runs
+
+datasets:
+  hotpotqa:
+    loader: hotpotqa
+    source: /data/gaiyiming/gym/datasets/hotpotqa/raw/huggingface/hotpotqa__hotpot_qa/distractor/validation-00000-of-00001.parquet
+  2wikimultihopqa:
+    loader: 2wikimultihopqa
+    source: /data/gaiyiming/gym/datasets/2wikimultihopqa/raw/huggingface/xanhho__2WikiMultihopQA/dev.parquet
+  musique:
+    loader: musique
+    source: /data/gaiyiming/gym/datasets/musique/raw/huggingface/dgslibisey__MuSiQue/musique_ans_v1.0_dev.jsonl
+
+splits:
+  tune_size: 500
+  test_size: 1000
+  selection: seeded_source_order_permutation
+  subsets:
+    gate_hotpotqa: {parent: tune, size: 300, datasets: [hotpotqa]}
+    gate_expanded: {parent: source_unused_plus_tune, root_split: gate_dev, size: 1000, datasets: [hotpotqa]}
+    prompt_baselines_shared: {parent: test, size: 500}
+    backbone_32b: {parent: test, size: 500}
+    reliability_human_audit: {parent: test, size: 100}
+    self_extraction_diagnostic: {parent: gate_hotpotqa, size: 300, datasets: [hotpotqa]}
+
+retrieval:
+  primary:
+    name: bm25
+    top_k: 5
+    k1: 1.5
+    b: 0.75
+    tokenizer: unicode_word_lower
+    scope: per_question_distractor_pool
+  robustness:
+    name: bge_rerank
+    embedding_model: bge-base-en-v1.5
+    reranker_model: bge-reranker-base
+    embedding_top_k: 10
+    top_k: 5
+    maximum_input_tokens: 512
+    truncation_side: right
+    scope: per_question_distractor_pool
+
+kg:
+  extractor_model: qwen2.5-7b-instruct
+  extraction_unit: per_document
+  temperature: 0.0
+  max_output_tokens: 8192
+  query_analysis_max_output_tokens: 512
+  query_analysis_grammar_directory: configs/grammars
+  max_repair_attempts: 1
+  max_triples_per_document: 40
+  structured_output_grammar: configs/grammars/kg_document.456b0d8f98cf2a331577942bbcaa2ecf03d8eec6f7f7c1a90d08b889ba980eda.metadata.json
+  entity_match_threshold: 95.0
+  relation_normalization: conservative_v1
+  cache_namespace: fixed_qwen25_7b
+
+query_graph:
+  bfs_hops: 2
+  traversal: undirected_connectivity
+  maximum_path_length: 3
+  maximum_paths: 20
+  seed_match_threshold: 95.0
+  rank_paths_by: seed_coverage_length_evidence
+
+router:
+  comparison_first: true
+  unknown_policy: soft_only
+
+generation:
+  deterministic_temperature: 0.0
+  stochastic_temperature: 0.7
+  max_output_tokens: 256
+  max_json_repair_attempts: 1
+  candidates_per_question: 5
+  strategies:
+    - evidence_first
+    - path_guided
+    - entity_anchored
+    - decomposition
+    - verify_then_answer
+  output_format: gcro_candidate_json_v1
+
+constraints:
+  hard_policies: [entity_path, comparison]
+  entity_path:
+    maximum_path_length: 3
+    answer_entity_match_threshold: 95.0
+  comparison:
+    require_both_comparison_entities: true
+    require_supported_attribute: true
+    fail_closed_when_inconclusive: true
+  fallback:
+    maximum_regeneration_rounds: 1
+    candidates_per_round: 1
+    then: soft_fallback
+
+scoring:
+  require_tuned_weights: true
+  tuning_scope: global_pooled_tune
+  rewards:
+    document_support: 0.0
+    graph_coverage: 0.0
+    path_alignment: 0.0
+    evidence_citation: 0.0
+  penalties:
+    unsupported_entity: 0.0
+    structural_inconsistency: 0.0
+    verbosity: 0.0
+  tuning:
+    objective: question_level_exact_match
+    selection_metric_tiebreak: token_f1
+    search: simplex_grid
+    grid_step: 0.1
+  sensitivity:
+    mode: one_weight_at_a_time_no_renormalization
+    multipliers: [0.5, 0.75, 1.25, 1.5]
+  aggregation:
+    rule: vote_then_mean_score
+    tie_breakers: [max_score, earliest_candidate_index, normalized_answer]
+
+baselines:
+  self_consistency:
+    samples: 5
+    generation_seeds: [42, 43, 44]
+    temperature: 0.7
+  tree_of_thoughts:
+    shared_subset: prompt_baselines_shared
+    generation_seeds: [42, 43, 44]
+    breadth: 2
+    depth: 2
+    maximum_reasoning_calls: 5
+    budget_mode: batched_budget_controlled
+  graph_baselines:
+    settings: [adapted, controlled]
+
+noise:
+  rates: [0.0, 0.1, 0.2, 0.3]
+  deletion_seed: 4201
+  injection_seed: 4202
+  mode: full_pipeline
+
+reliability:
+  evaluator: minicheck
+  model_name: flan-t5-large
+  source_commit: b58b9fa69acbd1015ec970fa65dd752413a053d2
+  model_snapshot: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3
+  entailment_threshold: 0.5
+  human_audit_size: 100
+  blind_method_names: true
+
+statistics:
+  confidence_level: 0.95
+  alpha: 0.05
+  paired_bootstrap_resamples: 10000
+  clustered_bootstrap_resamples: 1000
+  multiple_comparison: holm_bonferroni
+  primary_comparisons:
+    - [gcro, lightrag_controlled]
+    - [gcro, self_consistency]
+    - [gcro, multi_prompt_no_graph]
+    - [gcro, graph_score_no_filter]
+  e2:
+    folds: 5
+    classifier: l2_logistic_regression
+    retrievers: [bm25, bge_rerank]
+    require_both_retrievers: true
+    permutation_repeats: 100
+
+gates:
+  # Analysis-policy thresholds. Every report records these values so that the
+  # interpretation cannot move after the test outcomes are observed.
+  effect_epsilon:
+    exact_match: 0.005
+    enrichment_ratio: 0.02
+  gate1:
+    minimum_oracle_retention: 0.90
+  gate2:
+    primary_metric: exact_match
+  gate3:
+    primary_metric: exact_match
+    trigger_self_extraction_when_gain_drop_at_least: 0.005
